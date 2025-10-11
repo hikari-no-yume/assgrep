@@ -3,7 +3,5 @@ name = "assgrep"
 version = "0.1.0"
 edition = "2024"
 
-[dependencies.symphonia]
-version = "0.5.4"
-default-features = false
-features = ["mkv"]
+[dependencies]
+matroska-demuxer = "0.7.0"

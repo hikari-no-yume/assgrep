@@ -1,3 +1,4 @@
+use matroska_demuxer::{MatroskaFile, TrackType};
 use std::ffi::OsString;
 use std::fs::File;
 use std::path::Path;
@@ -95,8 +96,6 @@ fn main() -> ExitCode {
         }
     }
 
-    let probe = symphonia::default::get_probe();
-
     for file in files {
         let path = Path::new(&file);
         if path.is_dir() && recursive {
@@ -111,18 +110,8 @@ fn main() -> ExitCode {
             }
         };
 
-        let stream = symphonia::core::io::MediaSourceStream::new(
-            Box::new(file),
-            /* options: */ Default::default(),
-        );
-
-        let format_reader = match probe.format(
-            /* _hint: */ &Default::default(),
-            stream,
-            /* format_opts: */ &Default::default(),
-            /* metadata_opts: */ &Default::default(),
-        ) {
-            Ok(res) => res.format,
+        let file = match MatroskaFile::open(file) {
+            Ok(file) => file,
             Err(e) => {
                 // TODO: better error message when the file has the wrong format
                 eprintln!("assgrep: {}: {}", path.display(), e);
@@ -133,11 +122,20 @@ fn main() -> ExitCode {
         // FIXME: actually grep subtitle tracks and don't print the path unless
         //        we find something
         println!("{}:", path.display());
-        for track in format_reader.tracks() {
+        for track in file.tracks() {
+            if track.track_type() != TrackType::Subtitle {
+                continue;
+            }
             println!(
+                // TODO: Display additional track metadata.
                 "- Track {}, language {}",
-                track.id,
-                track.language.as_deref().unwrap_or("(unspecified)")
+                track.track_number(),
+                // FIXME: Why can't matroska_demuxer find the language tag
+                //        sometimes?!
+                track
+                    .language_bcp47()
+                    .or_else(|| track.language())
+                    .unwrap_or("(unspecified)")
             );
         }
     }
